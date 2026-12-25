@@ -171,6 +171,89 @@
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   ::-webkit-scrollbar{width:10px}
   ::-webkit-scrollbar-thumb{background:#d8dde4;border-radius:99px;border:3px solid #fff}
+  /* ---------- phones and tablets ----------
+     Mouse-sized screens above 820px never match these rules. */
+
+  /* fingers, whatever the screen size */
+  @media (hover:none) and (pointer:coarse){
+    body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+    button,.drop{touch-action:manipulation}
+    .app{height:100dvh}
+    .tab,.btn{min-height:44px}
+    .seg button{min-height:44px;min-width:44px}
+    .opt{min-height:52px}
+    /* iPhones colour button text blue unless told otherwise */
+    .opt,.layout-opt{color:var(--ink)}
+    .swatch{min-height:44px}
+    .panel-head p,.hint,.step-title,.opt .s,.drop .dz-txt,label.fld,.meta{font-size:12px}
+    .step-num,.layout-opt .n{font-size:12px}
+    .step-num{width:20px;height:20px}
+    .tab,.seg button,.drop .dz-txt b{font-size:13px}
+    .opt .t{font-size:13px}
+    .btn{font-size:14px}
+    /* under 16px, iPhones zoom the whole page when a field is tapped */
+    textarea{font-size:16px;min-height:44px;scroll-margin:12px}
+    /* the remove button looks the same size, with a 44px area to tap */
+    .drop .x{
+      top:0;right:0;width:44px;height:44px;border:9px solid transparent;
+      background:#e9edf3 padding-box;box-shadow:none;font-size:16px;
+    }
+    .drop.has-img{padding-right:44px}
+  }
+
+  /* one column: preview pinned at the top, settings scroll under it */
+  @media (max-width:820px) and (orientation:portrait), (max-width:560px){
+    .app{flex-direction:column;height:100dvh}
+    .panel{display:contents}
+    .panel-head{order:1;background:var(--panel);padding:10px 16px}
+    .stage{
+      order:2;flex:none;justify-content:flex-start;padding:16px 16px 10px;gap:8px;
+      border-bottom:1px solid var(--line);
+    }
+    .panel-body{order:3;min-height:0;background:var(--panel);padding:0 0 8px;overscroll-behavior:contain}
+    .panel-foot{order:4;flex-direction:row;padding:8px 16px}
+    .step{padding:16px}
+    .canvas-wrap{width:100%;max-height:none}
+    #canvas{max-height:30vh;max-height:30dvh;box-shadow:0 4px 16px rgba(16,24,40,.14), 0 1px 3px rgba(16,24,40,.1)}
+    .long{display:none}
+    .toast{bottom:76px;max-width:calc(100vw - 32px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #radius-seg{flex:1 1 200px}
+    #shadow-seg{flex:1 1 120px;max-width:none!important}
+  }
+  @media (max-width:560px) and (max-height:600px){
+    .panel-head p{display:none}
+    .stage{padding-top:12px}
+  }
+  /* upright tablets have room for more choices in a row */
+  @media (min-width:600px) and (max-width:820px) and (orientation:portrait){
+    .g2{grid-template-columns:repeat(4,1fr)}
+    .g3{grid-template-columns:repeat(5,1fr)}
+    .g4{grid-template-columns:repeat(8,1fr)}
+    #slots{grid-template-columns:repeat(2,1fr)}
+    #canvas{max-height:42vh;max-height:42dvh}
+  }
+
+  /* phone on its side: keep two columns, give the settings the height */
+  @media (max-height:500px) and (max-width:960px) and (orientation:landscape) and (pointer:coarse){
+    .panel{width:46%;flex:0 0 46%}
+    .panel-head{padding:8px 16px}
+    .panel-head p{display:none}
+    .panel-foot{flex-direction:row;padding:8px 16px}
+    .step{padding:12px 16px 16px}
+    .long{display:none}
+    .stage{padding:12px;gap:8px}
+    .canvas-wrap{max-height:none}
+    #canvas{max-height:calc(100dvh - 56px)}
+    .meta{text-align:center}
+  }
+
+  /* keyboard open on a touch screen: only the preview and the field stay */
+  .app.typing .panel-head,.app.typing .panel-foot,.app.typing .meta{display:none}
+  .app.typing #canvas{max-height:calc(var(--seen)*.42)}
+  /* phone on its side with the keyboard open: only a thin strip is left */
+  .app.tight .stage{padding:2px 12px}
+  .app.tight #canvas{max-height:calc(var(--seen) - 4px)}
+  .app.tight textarea{height:28px;min-height:0;padding:1px 10px;scroll-margin:0}
 </style>
 </head>
 <body>
@@ -207,7 +290,7 @@
       <section class="step">
         <div class="step-title"><span class="step-num">4</span> Screenshots</div>
         <div class="grid" id="slots" style="gap:10px"></div>
-        <p class="hint">Click a slot, then paste with <b>⌘V</b> — or drag a file in. Images are always scaled proportionally, never stretched.</p>
+        <p class="hint" id="slot-hint">Click a slot, then paste with <b>⌘V</b> — or drag a file in. Images are always scaled proportionally, never stretched.</p>
         <label class="fld">Corners</label>
         <div class="row">
           <div class="seg" id="radius-seg">
@@ -236,7 +319,7 @@
     </div>
     <div class="panel-foot">
       <button class="btn" id="export-png">Download PNG</button>
-      <button class="btn ghost" id="export-jpg">Download JPG (no alpha)</button>
+      <button class="btn ghost" id="export-jpg">Download JPG<span class="long"> (no alpha)</span></button>
     </div>
   </aside>
 
@@ -685,6 +768,8 @@ function render(){
 
 /* ------------------------------ ui helpers ----------------------------- */
 const $=s=>document.querySelector(s);
+/* no mouse and no ⌘V: a tap anywhere on a slot opens the picker */
+const TOUCH=matchMedia('(hover:none) and (pointer:coarse)').matches;
 function toast(msg){
   const t=$('#toast'); t.textContent=msg; t.classList.add('show');
   clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),1800);
@@ -749,11 +834,11 @@ function buildSlots(){
   const el=$('#slots'); el.innerHTML='';
   for(let i=0;i<state.layout.imgs;i++){
     const d=document.createElement('div');
-    d.className='drop'+(state.activeSlot===i?' active':'');
     const img=state.images[i];
+    d.className='drop'+(state.activeSlot===i?' active':'')+(img?' has-img':'');
     d.innerHTML=img
-      ? `<img src="${img.src}"><div class="dz-txt"><b>Screenshot ${i+1}</b>${img.naturalWidth}×${img.naturalHeight}px<br><u>replace…</u></div><button class="x" title="Remove">×</button>`
-      : `<div class="dz-txt"><b>Screenshot ${i+1}</b>Paste ⌘V · drop a file<br><u>or browse…</u></div>`;
+      ? `<img src="${img.src}"><div class="dz-txt"><b>Screenshot ${i+1}</b>${img.naturalWidth}×${img.naturalHeight}px<br><u>${TOUCH?'Tap to replace':'replace…'}</u></div><button class="x" title="Remove" aria-label="Remove screenshot ${i+1}">×</button>`
+      : `<div class="dz-txt"><b>Screenshot ${i+1}</b>${TOUCH?'<u>Tap to choose a picture</u>':'Paste ⌘V · drop a file<br><u>or browse…</u>'}</div>`;
     d.onclick=e=>{
       if(e.target.classList.contains('x')){
         state.images[i]=null;buildSlots();render();return;
@@ -762,7 +847,7 @@ function buildSlots(){
       buildSlots();
       /* browse only on the explicit browse link / thumbnail – a plain click
          just makes the slot active so ⌘V lands here */
-      if(e.target.tagName==='U'||e.target.tagName==='IMG') pickFile(i);
+      if(TOUCH||e.target.tagName==='U'||e.target.tagName==='IMG') pickFile(i);
     };
     d.ondragover=e=>{e.preventDefault();d.classList.add('over')};
     d.ondragleave=()=>d.classList.remove('over');
@@ -851,6 +936,31 @@ document.querySelectorAll('#bg-tabs .tab').forEach(t=>{
     t.classList.add('sel');buildBackgrounds();
   };
 });
+
+/* -------------------------------- touch -------------------------------- */
+if(TOUCH){
+  $('#slot-hint').textContent='Pictures are always scaled proportionally, never stretched.';
+  /* iPhones slide the page up behind the keyboard, which hides the preview.
+     Fit the app to the part of the screen that is still showing instead. */
+  const vv=window.visualViewport, app=$('.app');
+  if(vv){
+    const fit=()=>{
+      const field=document.activeElement;
+      const typing=field.tagName==='TEXTAREA'&&vv.scale<1.05&&document.documentElement.clientHeight-vv.height>120;
+      app.classList.toggle('typing',typing);
+      app.classList.toggle('tight',typing&&vv.height<140&&innerWidth>innerHeight);
+      app.style.setProperty('--seen',vv.height+'px');
+      app.style.height=typing?vv.height+'px':'';
+      app.style.transform=typing?`translateY(${vv.offsetTop}px)`:'';
+      if(typing) field.scrollIntoView({block:'nearest'});
+      /* the page itself never scrolls, so undo any push left by the keyboard */
+      else if(vv.scale<1.05&&scrollY) scrollTo(0,0);
+    };
+    vv.addEventListener('resize',fit);
+    vv.addEventListener('scroll',fit);
+    document.addEventListener('focusout',()=>setTimeout(fit,350));
+  }
+}
 
 /* -------------------------------- export ------------------------------- */
 function download(type,ext){
